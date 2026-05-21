@@ -92,31 +92,25 @@ fn scheduled_task_exists() -> bool {
 }
 
 fn scheduled_task_install(exe_path: &str) -> Result<(), String> {
+    use std::os::windows::process::CommandExt;
     use std::process::Command;
+    const CREATE_NO_WINDOW: u32 = 0x08000000;
 
     // Remove old task if exists
-    let _ = Command::new("powershell")
-        .args([
-            "-Command",
-            "Unregister-ScheduledTask -TaskName 'CapsSwitcher' -Confirm:$false -ErrorAction SilentlyContinue",
-        ])
+    let _ = Command::new("schtasks")
+        .args(["/delete", "/tn", APP_NAME, "/f"])
+        .creation_flags(CREATE_NO_WINDOW)
         .output();
 
-    let script = format!(
-        r#"
-$action = New-ScheduledTaskAction -Execute '{}' -Argument '--run'
-$trigger = New-ScheduledTaskTrigger -AtLogon
-$settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable
-$principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -RunLevel Highest -LogonType Interactive
-Register-ScheduledTask -TaskName 'CapsSwitcher' -Action $action -Trigger $trigger -Settings $settings -Principal $principal -Force
-"#,
-        exe_path
-    );
-
-    let output = Command::new("powershell")
-        .args(["-NoProfile", "-Command", &script])
+    let cmd = format!("\"{}\" --run", exe_path);
+    let output = Command::new("schtasks")
+        .args([
+            "/create", "/tn", APP_NAME, "/tr", &cmd, "/sc", "onlogon", "/rl", "highest", "/IT",
+            "/f",
+        ])
+        .creation_flags(CREATE_NO_WINDOW)
         .output()
-        .map_err(|e| format!("Failed to run PowerShell: {}", e))?;
+        .map_err(|e| format!("Failed to run schtasks: {}", e))?;
 
     if output.status.success() {
         Ok(())
@@ -127,17 +121,18 @@ Register-ScheduledTask -TaskName 'CapsSwitcher' -Action $action -Trigger $trigge
 }
 
 fn scheduled_task_uninstall() -> Result<(), String> {
+    use std::os::windows::process::CommandExt;
     use std::process::Command;
+    const CREATE_NO_WINDOW: u32 = 0x08000000;
 
-    let output = Command::new("powershell")
-        .args([
-            "-Command",
-            "Unregister-ScheduledTask -TaskName 'CapsSwitcher' -Confirm:$false -ErrorAction SilentlyContinue",
-        ])
+    let output = Command::new("schtasks")
+        .args(["/delete", "/tn", APP_NAME, "/f"])
+        .creation_flags(CREATE_NO_WINDOW)
         .output()
-        .map_err(|e| format!("Failed to run PowerShell: {}", e))?;
+        .map_err(|e| format!("Failed to run schtasks: {}", e))?;
 
-    if output.status.success() {
+    if output.status.success() || String::from_utf8_lossy(&output.stderr).contains("does not exist")
+    {
         Ok(())
     } else {
         let stderr = String::from_utf8_lossy(&output.stderr);
