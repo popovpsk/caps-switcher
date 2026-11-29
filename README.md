@@ -20,9 +20,19 @@ cargo build --release
 
 ## Installer
 
-- **Install** — copies to `%LOCALAPPDATA%\CapsSwitcher\`, registers autostart, spawns immediately.
+- **Install** — copies to `%LOCALAPPDATA%\CapsSwitcher\`, registers autostart, spawns immediately. Can be run over an existing install: running instances that lock the file are stopped first.
 - **☑ Run as administrator** — uses Task Scheduler (`/rl highest`) instead of registry. Elevates via UAC prompt once, then starts silently on every login with admin rights.
-- **Uninstall** — kills running instances, removes file, registry, and scheduled task.
+- **Uninstall** — removes the registry value and scheduled task, kills running instances, deletes the file.
+
+Errors are shown in a message box. Keep in mind:
+
+- To switch from an admin install to a user install, run **Uninstall** first.
+- Reinstalling as administrator while the installed copy is running may close the Installer window.
+- The installed copy can't delete itself. If you run **Uninstall** from it, autostart is removed and you are asked to delete the file manually.
+
+## Upgrading
+
+Earlier versions wrote a broken autostart value to the registry. If you installed without **Run as administrator**, click **Install** again with the new version.
 
 ## Elevated windows
 
